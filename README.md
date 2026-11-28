@@ -64,3 +64,6 @@ Fields: `width` (0–1, column width when the window opens), `float` (never tile
 a maximized column). No rules are built in; empty means every app is treated the same. Invalid
 JSON is ignored and logged. Find an app's id with
 `qdbus6 org.kde.KWin /KWin org.kde.KWin.queryWindowInfo` (click the window).
+
+## License
+GPL-3.0. See [LICENSE](LICENSE). Karousel (GPL-3.0) was used as a reference.
