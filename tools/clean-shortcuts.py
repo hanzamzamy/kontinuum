@@ -110,13 +110,10 @@ def main():
     for e, hit in conflicts:
         remaining = [k for k in e[2] if k not in kontinuum_keys]
         action_id = gv_strlist([e[0], e[1], e[5], e[4]])
-        # keep the action's other keys, drop only the clashing ones
-        keys = "@a(ai) []" if not remaining else None
-        if keys is None:
-            # keys other than the clashing ones can't be re-expressed safely here; unbind fully
+        # The action is unbound entirely; its other keys (if any) would need re-adding by hand.
+        if remaining:
             print(f"  note: {e[4]} also had {' '.join(remaining)}; unbinding all of its keys")
-            keys = "@a(ai) []"
-        r = gdbus("setForeignShortcutKeys", action_id, keys)
+        r = gdbus("setForeignShortcutKeys", action_id, "@a(ai) []")
         if r.returncode != 0:
             failed += 1
             print("  could not unbind", e[4], r.stderr.strip())
