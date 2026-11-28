@@ -1,0 +1,14 @@
+{
+    "KPackageStructure": "KWin/Script",
+    "KPlugin": {
+        "Name": "kstrip",
+        "Description": "Scrollable tiling with drag-to-tile and dynamic vertical workspaces",
+        "Icon": "preferences-system-windows",
+        "Id": "kstrip",
+        "Version": "0.1",
+        "License": "GPLv3"
+    },
+    "X-Plasma-API": "declarativescript",
+    "X-Plasma-API-Minimum-Version": "6.0",
+    "X-Plasma-MainScript": "ui/main.qml"
+}

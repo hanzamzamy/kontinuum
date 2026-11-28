@@ -1,0 +1,13 @@
+{
+  "compilerOptions": {
+    "target": "es2017",
+    "lib": ["es2020"],
+    "module": "none",
+    "strict": true,
+    "noImplicitAny": true,
+    "skipLibCheck": true,
+    "ignoreDeprecations": "6.0",
+    "outFile": "../package/contents/code/main.js"
+  },
+  "files": ["util.ts", "config.ts", "layout.ts", "workspaces.ts", "persistence.ts", "rules.ts", "manager.ts", "main.ts"]
+}

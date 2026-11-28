@@ -1,0 +1,110 @@
+import QtQuick 6.0
+import org.kde.kwin 3.0
+import "../code/@MAINJS@" as KStrip
+
+Item {
+    id: qmlBase
+
+    // Drop preview. A plain QML Window is ignored by KWin, so the preview is a Plasma
+    // OnScreenDisplay dialog (the pattern other KWin scripts use). It is created guarded: if the
+    // Plasma import ever fails, only the preview is lost, never tiling.
+    QtObject {
+        id: hint
+        property var dlg: null
+        property string title: ""
+        property string detail: ""
+        property string edge: ""
+
+        function ensure() {
+            if (dlg !== null) return dlg !== false;
+            try {
+                dlg = Qt.createQmlObject(hintSource, qmlBase);
+            } catch (e) {
+                console.log("kstrip: drop preview unavailable:", e);
+                dlg = false;
+            }
+            return dlg !== false;
+        }
+        function show(r, t, d, e) {
+            title = t || ""; detail = d || ""; edge = e || "";
+            if (!ensure()) return;
+            dlg.boxWidth = Math.max(1, r.width);
+            dlg.boxHeight = Math.max(1, r.height);
+            dlg.title = title; dlg.detail = detail; dlg.edge = edge;
+            dlg.x = r.x; dlg.y = r.y;
+            dlg.visible = true;
+        }
+        function hide() { if (dlg) dlg.visible = false; }
+    }
+
+    readonly property string hintSource: `
+import QtQuick 6.0
+import org.kde.plasma.core as PlasmaCore
+PlasmaCore.Dialog {
+    property int boxWidth: 100
+    property int boxHeight: 100
+    property string title: ""
+    property string detail: ""
+    property string edge: ""
+    type: PlasmaCore.Dialog.OnScreenDisplay
+    flags: Qt.Popup | Qt.WindowStaysOnTopHint | Qt.WindowDoesNotAcceptFocus | Qt.WindowTransparentForInput
+    location: PlasmaCore.Types.Floating
+    backgroundHints: PlasmaCore.Dialog.NoBackground
+    outputOnly: true
+    visible: false
+    mainItem: Rectangle {
+        width: boxWidth; height: boxHeight
+        radius: 8
+        color: Qt.rgba(0.35, 0.6, 1.0, 0.40)
+        border.color: Qt.rgba(0.35, 0.6, 1.0, 0.95)
+        border.width: 2
+        Column {
+            anchors.centerIn: parent
+            width: parent.width - 24
+            spacing: 6
+            Text { width: parent.width; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.Wrap
+                   text: title; color: "white"; font.pixelSize: 20; font.bold: true
+                   style: Text.Outline; styleColor: Qt.rgba(0, 0, 0, 0.6) }
+            Text { width: parent.width; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.Wrap
+                   text: detail; color: "white"; font.pixelSize: 14
+                   style: Text.Outline; styleColor: Qt.rgba(0, 0, 0, 0.6) }
+            Text { visible: edge !== ""; width: parent.width; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.Wrap
+                   text: edge; color: "#ffe07a"; font.pixelSize: 16; font.bold: true
+                   style: Text.Outline; styleColor: Qt.rgba(0, 0, 0, 0.6) }
+        }
+    }
+}`
+
+    Component.onCompleted: KStrip.init(hint)
+    Component.onDestruction: KStrip.shutdown()
+
+    // 3-finger swipes; axis lock and direction handling live in Manager.swipeProgress/swipeEnd.
+    SwipeGestureHandler {
+        direction: SwipeGestureHandler.Direction.Left
+        fingerCount: 3
+        onProgressChanged: KStrip.swipeProgress("L", progress)
+        onActivated: KStrip.swipeEnd("L", true)
+        onCancelled: KStrip.swipeEnd("L", false)
+    }
+    SwipeGestureHandler {
+        direction: SwipeGestureHandler.Direction.Right
+        fingerCount: 3
+        onProgressChanged: KStrip.swipeProgress("R", progress)
+        onActivated: KStrip.swipeEnd("R", true)
+        onCancelled: KStrip.swipeEnd("R", false)
+    }
+    SwipeGestureHandler {
+        direction: SwipeGestureHandler.Direction.Up
+        fingerCount: 3
+        onProgressChanged: KStrip.swipeProgress("U", progress)
+        onActivated: KStrip.swipeEnd("U", true)
+        onCancelled: KStrip.swipeEnd("U", false)
+    }
+    SwipeGestureHandler {
+        direction: SwipeGestureHandler.Direction.Down
+        fingerCount: 3
+        onProgressChanged: KStrip.swipeProgress("D", progress)
+        onActivated: KStrip.swipeEnd("D", true)
+        onCancelled: KStrip.swipeEnd("D", false)
+    }
+}
