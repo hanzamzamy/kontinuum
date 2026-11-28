@@ -8,7 +8,7 @@ declare const console: { log(...a: any[]): void };
 type Rect = { x: number, y: number, width: number, height: number };
 
 function log(...args: any[]) {
-    console.log("kstrip:", ...args);
+    console.log("kontinuum:", ...args);
 }
 
 function guard<A extends any[]>(f: (...a: A) => void): (...a: A) => void {

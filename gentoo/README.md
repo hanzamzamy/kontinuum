@@ -1,10 +1,10 @@
-# KWin patch: give touchpad desktop swipes to kstrip
+# KWin patch: give touchpad desktop swipes to kontinuum
 
 KWin 6.7.6 hard-codes touchpad swipes that switch virtual desktops (3 fingers left/right/up/down,
 4 fingers left/right; `src/virtualdesktops.cpp`). No setting turns them off, and they run together
-with kstrip's 3-finger scroll, so a sideways swipe half-slides toward another workspace.
+with kontinuum's 3-finger scroll, so a sideways swipe half-slides toward another workspace.
 
-This patch removes only the touchpad ones. kstrip then does 3-finger sideways scroll and 3-finger
+This patch removes only the touchpad ones. kontinuum then does 3-finger sideways scroll and 3-finger
 up/down workspace switching itself, with an axis lock. Touchscreen swipes, keyboard shortcuts and
 Meta+Alt+wheel are unchanged.
 

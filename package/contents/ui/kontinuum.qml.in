@@ -1,6 +1,6 @@
 import QtQuick 6.0
 import org.kde.kwin 3.0
-import "../code/@MAINJS@" as KStrip
+import "../code/@MAINJS@" as Kontinuum
 
 Item {
     id: qmlBase
@@ -20,7 +20,7 @@ Item {
             try {
                 dlg = Qt.createQmlObject(hintSource, qmlBase);
             } catch (e) {
-                console.log("kstrip: drop preview unavailable:", e);
+                console.log("kontinuum: drop preview unavailable:", e);
                 dlg = false;
             }
             return dlg !== false;
@@ -75,36 +75,36 @@ PlasmaCore.Dialog {
     }
 }`
 
-    Component.onCompleted: KStrip.init(hint)
-    Component.onDestruction: KStrip.shutdown()
+    Component.onCompleted: Kontinuum.init(hint)
+    Component.onDestruction: Kontinuum.shutdown()
 
     // 3-finger swipes; axis lock and direction handling live in Manager.swipeProgress/swipeEnd.
     SwipeGestureHandler {
         direction: SwipeGestureHandler.Direction.Left
         fingerCount: 3
-        onProgressChanged: KStrip.swipeProgress("L", progress)
-        onActivated: KStrip.swipeEnd("L", true)
-        onCancelled: KStrip.swipeEnd("L", false)
+        onProgressChanged: Kontinuum.swipeProgress("L", progress)
+        onActivated: Kontinuum.swipeEnd("L", true)
+        onCancelled: Kontinuum.swipeEnd("L", false)
     }
     SwipeGestureHandler {
         direction: SwipeGestureHandler.Direction.Right
         fingerCount: 3
-        onProgressChanged: KStrip.swipeProgress("R", progress)
-        onActivated: KStrip.swipeEnd("R", true)
-        onCancelled: KStrip.swipeEnd("R", false)
+        onProgressChanged: Kontinuum.swipeProgress("R", progress)
+        onActivated: Kontinuum.swipeEnd("R", true)
+        onCancelled: Kontinuum.swipeEnd("R", false)
     }
     SwipeGestureHandler {
         direction: SwipeGestureHandler.Direction.Up
         fingerCount: 3
-        onProgressChanged: KStrip.swipeProgress("U", progress)
-        onActivated: KStrip.swipeEnd("U", true)
-        onCancelled: KStrip.swipeEnd("U", false)
+        onProgressChanged: Kontinuum.swipeProgress("U", progress)
+        onActivated: Kontinuum.swipeEnd("U", true)
+        onCancelled: Kontinuum.swipeEnd("U", false)
     }
     SwipeGestureHandler {
         direction: SwipeGestureHandler.Direction.Down
         fingerCount: 3
-        onProgressChanged: KStrip.swipeProgress("D", progress)
-        onActivated: KStrip.swipeEnd("D", true)
-        onCancelled: KStrip.swipeEnd("D", false)
+        onProgressChanged: Kontinuum.swipeProgress("D", progress)
+        onActivated: Kontinuum.swipeEnd("D", true)
+        onCancelled: Kontinuum.swipeEnd("D", false)
     }
 }

@@ -6,7 +6,7 @@ function init(hint: any) {
     manager = new Manager(cfg, hint);
     for (const [name, [desc, seq, fn]] of Object.entries(manager.actions())) {
         const h = Qt.createQmlObject(
-            `import QtQuick 6.0; import org.kde.kwin 3.0; ShortcutHandler { name: "kstrip-${name}"; text: "kstrip: ${desc}"; sequence: "${seq}" }`,
+            `import QtQuick 6.0; import org.kde.kwin 3.0; ShortcutHandler { name: "kontinuum-${name}"; text: "kontinuum: ${desc}"; sequence: "${seq}" }`,
             qmlBase);
         h.activated.connect(guard(fn));
         shortcuts.push(h);

@@ -31,8 +31,8 @@ class Store {
             this.settings = Qt.createQmlObject(
                 `import QtCore
 Settings {
-    location: StandardPaths.writableLocation(StandardPaths.GenericConfigLocation) + "/kstrip-layout.conf"
-    category: "kstrip"
+    location: StandardPaths.writableLocation(StandardPaths.GenericConfigLocation) + "/kontinuum-layout.conf"
+    category: "kontinuum"
     property string layout: ""
 }`, qmlBase);
             const raw = String(this.settings.layout || "");
@@ -60,7 +60,7 @@ Settings {
     }
 
     /**
-     * Ask the login helper (tools/kstrip-rows.sh --login) to start these apps. A KWin script
+     * Ask the login helper (tools/kontinuumd.sh --login) to start these apps. A KWin script
      * can't launch programs itself; the helper polls this file for a short while after login.
      */
     requestLaunch(apps: string[]) {
@@ -68,8 +68,8 @@ Settings {
             const req = Qt.createQmlObject(
                 `import QtCore
 Settings {
-    location: StandardPaths.writableLocation(StandardPaths.GenericConfigLocation) + "/kstrip-launch.conf"
-    category: "kstrip"
+    location: StandardPaths.writableLocation(StandardPaths.GenericConfigLocation) + "/kontinuum-launch.conf"
+    category: "kontinuum"
     property string request: ""
 }`, qmlBase);
             req.request = Date.now() + " " + apps.join(" ");

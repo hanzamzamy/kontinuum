@@ -1,4 +1,4 @@
 ref/
 node_modules/
 package/contents/code/main.js
-package/contents/ui/kstrip-*.qml
+package/contents/ui/kontinuum-*.qml

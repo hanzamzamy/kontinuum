@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Tidy global shortcuts for kstrip.
+"""Tidy global shortcuts for kontinuum.
 
-  1. Removes leftover entries: every karousel-* action, and kstrip-* actions that no longer exist.
-  2. Unbinds other actions (KWin/Plasma defaults) that use one of kstrip's keys, so kstrip's
+  1. Removes leftover entries: every karousel-* action, and kontinuum-* actions that no longer exist.
+  2. Unbinds other actions (KWin/Plasma defaults) that use one of kontinuum's keys, so kontinuum's
      binding actually works.
 
 Dry run by default (prints what it would do). Pass --apply to do it. A backup of
@@ -46,10 +46,10 @@ def parse_rc(path):
     return out
 
 
-def current_kstrip_actions():
+def current_kontinuum_actions():
     with open(SRC, encoding="utf-8") as f:
         src = f.read()
-    return {"kstrip-" + n for n in re.findall(r'^\s*"([a-z0-9-]+)": \["', src, re.M)}
+    return {"kontinuum-" + n for n in re.findall(r'^\s*"([a-z0-9-]+)": \["', src, re.M)}
 
 
 def gdbus(method, *args):
@@ -65,21 +65,22 @@ def gv_strlist(items):
 def main():
     apply = "--apply" in sys.argv
     entries = parse_rc(RC)
-    live = current_kstrip_actions()
+    live = current_kontinuum_actions()
 
-    stale = [e for e in entries if e[0] == "kwin" and (e[1].startswith("karousel-")
-             or (e[1].startswith("kstrip-") and e[1] not in live))]
+    # karousel-* and kstrip-* (Kontinuum's old name) are always leftovers
+    stale = [e for e in entries if e[0] == "kwin" and (e[1].startswith(("karousel-", "kstrip-"))
+             or (e[1].startswith("kontinuum-") and e[1] not in live))]
 
-    kstrip_keys = {}
+    kontinuum_keys = {}
     for e in entries:
         if e[0] == "kwin" and e[1] in live:
             for k in e[2]:
-                kstrip_keys[k] = e[1]
+                kontinuum_keys[k] = e[1]
     conflicts = []
     for e in entries:
-        if e[0] == "kwin" and (e[1].startswith("kstrip-") or e[1].startswith("karousel-")):
+        if e[0] == "kwin" and e[1].startswith(("kontinuum-", "karousel-", "kstrip-")):
             continue
-        hit = [k for k in e[2] if k in kstrip_keys]
+        hit = [k for k in e[2] if k in kontinuum_keys]
         if hit:
             conflicts.append((e, hit))
 
@@ -88,15 +89,15 @@ def main():
         print("   ", e[1])
     if len(stale) > 8:
         print(f"    ... and {len(stale) - 8} more")
-    print(f"\nShortcuts that clash with kstrip keys: {len(conflicts)}")
+    print(f"\nShortcuts that clash with kontinuum keys: {len(conflicts)}")
     for e, hit in conflicts:
-        print(f"    [{e[0]}] {e[4]}: {' '.join(hit)}  (kstrip: {', '.join(kstrip_keys[k] for k in hit)})")
+        print(f"    [{e[0]}] {e[4]}: {' '.join(hit)}  (kontinuum: {', '.join(kontinuum_keys[k] for k in hit)})")
 
     if not apply:
         print("\nDry run. Re-run with --apply to make these changes.")
         return
 
-    backup = RC + ".bak-kstrip-" + time.strftime("%Y%m%d-%H%M%S")
+    backup = RC + ".bak-kontinuum-" + time.strftime("%Y%m%d-%H%M%S")
     shutil.copy2(RC, backup)
     print(f"\nBackup: {backup}")
 
@@ -107,7 +108,7 @@ def main():
             failed += 1
             print("  could not remove", e[1], r.stderr.strip() or r.stdout.strip())
     for e, hit in conflicts:
-        remaining = [k for k in e[2] if k not in kstrip_keys]
+        remaining = [k for k in e[2] if k not in kontinuum_keys]
         action_id = gv_strlist([e[0], e[1], e[5], e[4]])
         # keep the action's other keys, drop only the clashing ones
         keys = "@a(ai) []" if not remaining else None
@@ -120,7 +121,7 @@ def main():
             failed += 1
             print("  could not unbind", e[4], r.stderr.strip())
     print(f"\nDone. {len(stale) + len(conflicts) - failed} changed, {failed} failed.")
-    print("Reload kstrip so its keys take over: ~/src/kstrip/tools/reload.sh")
+    print("Reload kontinuum so its keys take over: ~/src/kontinuum/tools/reload.sh")
 
 
 if __name__ == "__main__":

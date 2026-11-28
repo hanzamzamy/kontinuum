@@ -1,5 +1,5 @@
 /*
- * Per-app rules, read from kwinrc [Script-kstrip] rules (a JSON array). Each rule:
+ * Per-app rules, read from kwinrc [Script-kontinuum] rules (a JSON array). Each rule:
  *   { "app": "org.kde.konsole", "title": "optional regex", "width": 0.333, "float": true, "full": true }
  * "app" matches the window class or desktop file name (case-insensitive). The first matching
  * rule wins. width/full apply when the window first opens (a restored layout keeps its own).

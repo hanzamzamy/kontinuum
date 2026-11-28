@@ -9,13 +9,13 @@ set_rows() {
 }
 set_rows
 
-# --login (autostart only): for the first 3 minutes, start apps kstrip asks for. kstrip writes
-# "<epoch-ms> app.id app.id ..." to kstrip-launch.conf ~12s after login for saved windows that
+# --login (autostart only): for the first 3 minutes, start apps kontinuum asks for. kontinuum writes
+# "<epoch-ms> app.id app.id ..." to kontinuum-launch.conf ~12s after login for saved windows that
 # Plasma's session restore didn't bring back. A script reload never triggers this: the helper
 # started by reload.sh has no --login.
 if [ "${1:-}" = "--login" ]; then
     (
-        req="${XDG_CONFIG_HOME:-$HOME/.config}/kstrip-launch.conf"
+        req="${XDG_CONFIG_HOME:-$HOME/.config}/kontinuum-launch.conf"
         start_ms=$(($(date +%s) * 1000))
         i=0
         while [ $i -lt 90 ]; do

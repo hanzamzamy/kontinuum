@@ -1,10 +1,10 @@
 {
     "KPackageStructure": "KWin/Script",
     "KPlugin": {
-        "Name": "kstrip",
+        "Name": "Kontinuum",
         "Description": "Scrollable tiling with drag-to-tile and dynamic vertical workspaces",
         "Icon": "preferences-system-windows",
-        "Id": "kstrip",
+        "Id": "kontinuum",
         "Version": "0.1",
         "License": "GPLv3"
     },
