@@ -75,7 +75,123 @@ PlasmaCore.Dialog {
     }
 }`
 
-    Component.onCompleted: Kontinuum.init(hint)
+    // Shortcut overview (Meta+/ by default). Same guarded Plasma dialog approach as the preview.
+    QtObject {
+        id: cheat
+        property var dlg: null
+        property bool shown: false
+        property Timer autoHide: Timer { interval: 15000; onTriggered: cheat.hide() }
+
+        function ensure() {
+            if (dlg !== null) return dlg !== false;
+            try {
+                dlg = Qt.createQmlObject(cheatSource, qmlBase);
+            } catch (e) {
+                console.log("kontinuum: shortcut overview unavailable:", e);
+                dlg = false;
+            }
+            return dlg !== false;
+        }
+        function show(rows, screen) {
+            if (!ensure()) return;
+            dlg.rows = rows;
+            dlg.maxWidth = Math.max(400, screen.width - 80);
+            dlg.visible = true;
+            dlg.x = screen.x + Math.round((screen.width - dlg.boxWidth) / 2);
+            dlg.y = screen.y + Math.max(20, Math.round((screen.height - dlg.boxHeight) / 2));
+            shown = true;
+            autoHide.restart();
+        }
+        function hide() {
+            if (dlg) dlg.visible = false;
+            shown = false;
+            autoHide.stop();
+        }
+    }
+
+    readonly property string cheatSource: `
+import QtQuick 6.0
+import org.kde.plasma.core as PlasmaCore
+PlasmaCore.Dialog {
+    id: d
+    property var rows: []
+    property int maxWidth: 1200
+    readonly property int boxWidth: box.width
+    readonly property int boxHeight: box.height
+    type: PlasmaCore.Dialog.OnScreenDisplay
+    flags: Qt.Popup | Qt.WindowStaysOnTopHint | Qt.WindowDoesNotAcceptFocus | Qt.WindowTransparentForInput
+    location: PlasmaCore.Types.Floating
+    backgroundHints: PlasmaCore.Dialog.NoBackground
+    outputOnly: true
+    visible: false
+    mainItem: Rectangle {
+        id: box
+        color: Qt.rgba(0.11, 0.12, 0.14, 0.94)
+        radius: 12
+        border.color: Qt.rgba(1, 1, 1, 0.12)
+        width: Math.min(d.maxWidth, flow.implicitWidth + 48)
+        height: header.height + flow.implicitHeight + 64
+        Text {
+            id: header
+            x: 24; y: 18
+            text: "Kontinuum shortcuts"
+            color: "white"; font.pixelSize: 20; font.bold: true
+        }
+        Text {
+            anchors.right: parent.right; anchors.rightMargin: 24; anchors.baseline: header.baseline
+            text: "change them in System Settings → Shortcuts"
+            color: Qt.rgba(1, 1, 1, 0.5); font.pixelSize: 12
+        }
+        // two columns: sections are split in half by row count
+        Row {
+            id: flow
+            x: 24; y: header.y + header.height + 14
+            spacing: 40
+            readonly property int split: {
+                let half = Math.ceil(d.rows.length / 2), i = half;
+                while (i < d.rows.length && d.rows[i].kind !== "section") i++;
+                return i;
+            }
+            Repeater {
+                model: [d.rows.slice(0, flow.split), d.rows.slice(flow.split)]
+                Column {
+                    required property var modelData
+                    spacing: 3
+                    Repeater {
+                        model: parent.modelData
+                        Row {
+                            required property var modelData
+                            spacing: 16
+                            Text {
+                                width: modelData.kind === "section" ? 0 : 300
+                                visible: modelData.kind !== "section"
+                                text: modelData.label
+                                color: modelData.dim ? Qt.rgba(1, 1, 1, 0.45) : Qt.rgba(1, 1, 1, 0.92)
+                                font.pixelSize: 14
+                                elide: Text.ElideRight
+                            }
+                            Text {
+                                visible: modelData.kind !== "section"
+                                text: modelData.keys
+                                color: modelData.dim ? Qt.rgba(1, 0.75, 0.45, 0.8) : "#8ab4ff"
+                                font.pixelSize: 14; font.bold: !modelData.dim
+                            }
+                            Text {
+                                visible: modelData.kind === "section"
+                                topPadding: 10
+                                text: modelData.label.toUpperCase()
+                                color: Qt.rgba(1, 1, 1, 0.55)
+                                font.pixelSize: 11; font.bold: true; font.letterSpacing: 1.5
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}`
+
+    Component.onCompleted: Kontinuum.init(hint, cheat)
     Component.onDestruction: Kontinuum.shutdown()
 
     // 3-finger swipes; axis lock and direction handling live in Manager.swipeProgress/swipeEnd.

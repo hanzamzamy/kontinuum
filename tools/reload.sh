@@ -3,6 +3,7 @@
 set -eux
 cd "$(dirname "$0")/.."
 tsc -p src
+node tools/gen-config.js
 # Refuse to install a build KWin's JS engine can't parse (it would silently kill kontinuum).
 chk=$(mktemp -d)
 cp package/contents/code/main.js "$chk/main.js"

@@ -2,3 +2,4 @@ ref/
 node_modules/
 package/contents/code/main.js
 package/contents/ui/kontinuum-*.qml
+package/contents/config/
