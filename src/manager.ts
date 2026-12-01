@@ -27,7 +27,7 @@ class Manager {
     private readonly launchTimer: QTimer;
 
     constructor(private readonly cfg: Cfg, private readonly hint: any) {
-        this.store = new Store(cfg.debug);
+        this.store = new Store(cfg.debug, cfg.rememberLayout);
         this.rules = new Rules(cfg.rules);
         this.saveTimer = new QTimer(1500, false, () => this.save());
         // After login, give Plasma's own session restore time, then ask the helper to start
@@ -96,6 +96,7 @@ class Manager {
     }
 
     private onDesktopsChanged() {
+        this.layoutVersion++;
         const alive = new Set<string>(Workspace.desktops.map((d: any) => d.id));
         for (const [key, s] of this.strips) {
             if (alive.has(s.desktop.id)) continue;
@@ -356,6 +357,7 @@ class Manager {
 
     private relayout(s: Strip, skip: Win | null = null) {
         this.saveTimer.start();
+        this.layoutVersion++;
         if (s.scroll !== s.target && this.cfg.animMs > 0) {
             this.animating.add(s);
             if (!this.ticker.running) this.ticker.start();
@@ -680,6 +682,117 @@ class Manager {
     }
 
     // ───────────────────────── actions ─────────────────────────
+
+    // ───────────────────────── overview ─────────────────────────
+    // The overview draws every workspace from this model (layout units = real pixels, relative to
+    // the work area) and sends drops back in the same units; dropOverview() reuses the on-screen
+    // drag logic (Strip.dropTarget) with the moved window treated as absent.
+
+    /** Bumped on every layout change; the overview polls it to know when to redraw. */
+    layoutVersion = 0;
+
+    private winById(id: string): Win | null {
+        for (const w of this.wins.values()) if (w.k && String(w.k.internalId) === id) return w;
+        return null;
+    }
+
+    overviewModel(): any {
+        const out = Workspace.activeScreen;
+        const active = Workspace.activeWindow;
+        const g = this.cfg.gap;
+        const rows = Workspace.desktops.map((d: any, i: number) => {
+            const s = this.strips.get(d.id + "|" + out.name) ?? null;
+            const a = Workspace.clientArea(Area.Maximize, out, d);
+            const cols: any[] = [];
+            if (s) {
+                const geo = s.geometry();
+                const xs = s.colXs(a);
+                s.cols.forEach((c, ci) => {
+                    const wins = c.wins.filter(w => w.k);
+                    if (!wins.length) return;
+                    cols.push({
+                        key: c.key, x: xs[ci] + g, width: s.colWidth(c, a), tabbed: c.tabbed, full: c.full,
+                        wins: wins.map(w => {
+                            const r = geo.get(w)!;
+                            return {
+                                id: String(w.k.internalId), win: w.k, caption: String(w.k.caption || ""),
+                                y: r.y - a.y, height: r.height, focused: w.k === active, front: c.focus === w,
+                            };
+                        }),
+                    });
+                });
+            }
+            return {
+                index: i, current: d === Workspace.currentDesktop, cols,
+                total: s ? s.totalWidth(a) : a.width, scroll: s ? s.target : 0,
+                viewWidth: a.width, viewHeight: a.height,
+            };
+        });
+        return {
+            rows, areaHeight: Workspace.clientArea(Area.Maximize, out, Workspace.currentDesktop).height,
+            maxRows: this.cfg.overviewRows, canCreate: this.ws.canCreate(),
+        };
+    }
+
+    overviewActivate(id: string) {
+        const w = this.winById(id);
+        if (!w) return;
+        const d = w.k.desktops[0];
+        if (d && d !== Workspace.currentDesktop) Workspace.currentDesktop = d;
+        this.activate(w);
+    }
+
+    /** Where would a drop at (lx, ly) in row `row` land? For the overview's insertion marker. */
+    overviewPreview(id: string, row: number, lx: number, ly: number): any {
+        const t = this.overviewTarget(id, row, lx, ly);
+        if (!t || t.d === "keep") return null;
+        const { s, a, d, ghost } = t;
+        const g = this.cfg.gap;
+        const xs = s.colXs(a);
+        const real = s.cols.filter(c => !(ghost && c.wins.length === 1 && c.wins[0] === ghost));
+        if (d.kind === "column") {
+            let bx: number;
+            if (d.index < real.length) bx = xs[s.cols.indexOf(real[d.index])] + g / 2;
+            else if (real.length) { const last = real[real.length - 1]; bx = xs[s.cols.indexOf(last)] + s.colWidth(last, a) + g * 1.5; }
+            else bx = g / 2;
+            return { kind: "column", x: bx, y: 0, width: 0, height: a.height };
+        }
+        const geo = s.geometry();
+        const ws = d.col.wins.filter(w => w !== ghost && w.k);
+        const ci = s.cols.indexOf(d.col);
+        let y: number;
+        if (d.index < ws.length) y = geo.get(ws[d.index])!.y - a.y - g / 2;
+        else { const r = geo.get(ws[ws.length - 1])!; y = r.y - a.y + r.height + g / 2; }
+        return { kind: "stack", x: xs[ci] + g, y, width: s.colWidth(d.col, a), height: 0 };
+    }
+
+    private overviewTarget(id: string, row: number, lx: number, ly: number) {
+        const w = this.winById(id);
+        const desk = Workspace.desktops[row];
+        if (!w || !desk) return null;
+        const out = Workspace.activeScreen;
+        const s = this.strip(desk, out);
+        const a = s.area();
+        const ghost = this.stripOf(w) === s ? w : null;
+        // layout units → the screen coordinates dropTarget() expects
+        const p = { x: a.x + lx - Math.round(s.scroll), y: a.y + ly };
+        return { w, desk, out, s, a, ghost, d: s.dropTarget(p, ghost) };
+    }
+
+    /** Move a window to where it was dropped in the overview. */
+    overviewDrop(id: string, row: number, lx: number, ly: number): boolean {
+        const t = this.overviewTarget(id, row, lx, ly);
+        if (!t || t.d === "keep") return false;
+        const { w, desk, out, s, d } = t;
+        if (w.col) this.untile(w);
+        this.selfDesktopChange++;
+        try {
+            if (w.k.desktops.length !== 1 || w.k.desktops[0] !== desk) w.k.desktops = [desk];
+        } finally { this.selfDesktopChange--; }
+        this.tile(w, desk, out, d.kind === "stack" && !s.cols.includes(d.col) ? null : d);
+        this.ws.scheduleTidy();
+        return true;
+    }
 
     actions(): { [name: string]: [string, string, () => void] } {
         const step = (dx: number) => () => {

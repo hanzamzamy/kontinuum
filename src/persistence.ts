@@ -26,7 +26,11 @@ class Store {
     private static readonly pendingTtlMs = 10 * 60 * 1000;
     private static readonly burstMs = 20 * 1000;
 
-    constructor(private readonly debug: boolean) {
+    constructor(private readonly debug: boolean, enabled: boolean) {
+        if (!enabled) {
+            if (this.debug) log("store: layout memory is off");
+            return;
+        }
         try {
             this.settings = Qt.createQmlObject(
                 `import QtCore

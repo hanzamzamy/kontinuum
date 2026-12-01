@@ -1,3 +1,6 @@
+/** KWin's hard limit on virtual desktops (VirtualDesktopManager::maximum() in KWin 6.7). */
+const MAX_DESKTOPS = 25;
+
 /** Dynamic, vertically stacked workspaces backed by KWin virtual desktops. */
 class Workspaces {
     private readonly tidyTimer: QTimer;
@@ -16,17 +19,18 @@ class Workspaces {
     relative(delta: number, create: boolean): any | null {
         const ds = Workspace.desktops;
         const i = this.index() + delta;
-        if (i < 0) {
-            if (!create || !this.cfg.dynamicWorkspaces) return null;
-            { if (this.cfg.debug) log("create top"); Workspace.createDesktop(0, ""); }
-            return Workspace.desktops[0];
-        }
-        if (i >= ds.length) {
-            if (!create || !this.cfg.dynamicWorkspaces) return null;
-            Workspace.createDesktop(ds.length, "");
-            return Workspace.desktops[Workspace.desktops.length - 1];
+        if (i < 0 || i >= ds.length) {
+            if (!create || !this.cfg.dynamicWorkspaces || !this.canCreate()) return null;
+            const before = ds.length;
+            Workspace.createDesktop(i < 0 ? 0 : ds.length, "");
+            if (Workspace.desktops.length === before) return null; // KWin refused
+            return i < 0 ? Workspace.desktops[0] : Workspace.desktops[Workspace.desktops.length - 1];
         }
         return ds[i];
+    }
+
+    canCreate(): boolean {
+        return Workspace.desktops.length < MAX_DESKTOPS;
     }
 
     go(delta: number): boolean {
@@ -48,9 +52,10 @@ class Workspaces {
     tidy() {
         if (this.paused || !this.cfg.dynamicWorkspaces) return;
         const cur = Workspace.currentDesktop;
-        if (this.isOccupied(Workspace.desktops[0])) { if (this.cfg.debug) log("create top"); Workspace.createDesktop(0, ""); }
+        // at KWin's limit the spare empty edge workspaces are simply not created
+        if (this.isOccupied(Workspace.desktops[0]) && this.canCreate()) { if (this.cfg.debug) log("create top"); Workspace.createDesktop(0, ""); }
         const n = Workspace.desktops.length;
-        if (this.isOccupied(Workspace.desktops[n - 1])) { if (this.cfg.debug) log("create bottom"); Workspace.createDesktop(n, ""); }
+        if (this.isOccupied(Workspace.desktops[n - 1]) && this.canCreate()) { if (this.cfg.debug) log("create bottom"); Workspace.createDesktop(n, ""); }
         const ds: any[] = Workspace.desktops.slice();
         const first = ds[0], last = ds[ds.length - 1];
         for (const d of ds) {

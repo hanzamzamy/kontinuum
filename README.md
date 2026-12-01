@@ -16,11 +16,17 @@ script, so it runs on a regular Plasma session.
   - against the left or right screen edge → the row scrolls, so off-screen columns are reachable
 - **Dynamic vertical workspaces.** There is always one empty workspace at the top and one at the
   bottom; put a window on either and a new empty one appears beyond it. Empty workspaces in between
-  disappear when you leave them.
+  disappear when you leave them. Rows are endless sideways; vertically KWin allows at most 25
+  desktops, so up to 23 are in use alongside the two empty ones.
+- **Overview (Meta+O).** Every workspace at once with live window previews and the visible part of
+  each row outlined. Click a window to jump there, click a row to switch to it, drag a window to
+  move it: onto another window to stack, between columns for a new column, onto an empty row to
+  start a workspace. New windows open where you are; rearrange them from here.
 - **Touchpad.** 3-finger sideways swipe scrolls the row, with momentum. Optionally 3-finger
   up/down switches workspace (see [Touchpad](#touchpad)).
-- **Layout memory.** Columns, stacks, widths, tabs and workspaces are saved and restored after a
-  script reload or a logout/login, and apps Plasma doesn't reopen are reopened for you.
+- **Layout memory (optional).** Columns, stacks, widths, tabs and workspaces can be saved and
+  restored after a script reload or a logout/login, with apps Plasma doesn't reopen started for you.
+  Turn it off in Settings if you'd rather start clean.
 
 ## Install
 Requires Plasma 6 (tested on 6.7), `tsc` (TypeScript) and `node` to build.
@@ -62,7 +68,8 @@ anything. The defaults are a starting point modelled on niri:
 | Meta+F | maximize column · Meta+Shift+F fullscreen · Meta+T tabbed column |
 | Meta+C | center column · Meta+Ctrl+R reset heights in a stack |
 | Meta+Shift+V | toggle floating · Meta+Q close window |
-| Meta+/ | shortcut overview |
+| Meta+O | overview of all workspaces |
+| Meta+/ | shortcut list |
 
 **On a stock Plasma, some defaults are already taken by KWin** (Meta+arrows quick tiling,
 Meta+PgUp/PgDn maximize/minimize, Meta+Ctrl+←/→ switch desktop, Meta+Q activity switcher). A key
@@ -80,7 +87,8 @@ patch; Gentoo instructions in [`gentoo/`](gentoo/)), then enable "3-finger swipe
 workspace" in Kontinuum's settings. Leave that option off on a stock KWin, or one swipe switches twice.
 
 ## Layout memory
-The layout is saved to `~/.config/kontinuum-layout.conf`. After a reload windows are matched
+On by default; turn it off with "Remember the layout" in Settings (nothing is then saved,
+restored or reopened). The layout is saved to `~/.config/kontinuum-layout.conf`. After a reload windows are matched
 exactly; after a login, by app and window title. Windows that close during logout are kept; windows
 closed earlier are forgotten. About 12 seconds after login, saved apps that Plasma didn't reopen are
 started (each opens fresh, without its previous tabs or documents). Entries no window claims expire

@@ -30,8 +30,10 @@ const configDefs: CfgDef[] = [
     { name: "dropBandStacked", type: "Double", default: 0.08, min: 0, max: 0.45 },
     { name: "dynamicWorkspaces", type: "Bool", default: true },
     { name: "hideOffscreen", type: "Enum", default: "auto", choices: ["auto", "always", "never"] },
+    { name: "rememberLayout", type: "Bool", default: true },
     { name: "relaunchApps", type: "Bool", default: true },
     { name: "relaunchDelayMs", type: "Int", default: 12000, min: 0, max: 120000 },
+    { name: "overviewRows", type: "Int", default: 4, min: 1, max: 10 },
     { name: "floatClasses", type: "String",
         default: "org.kde.plasmashell,org.kde.polkit-kde-authentication-agent-1,org.kde.krunner,pinentry-qt,org.kde.spectacle" },
     { name: "rules", type: "String", default: "" },
@@ -54,6 +56,8 @@ interface Cfg {
     swipeThreshold: number;      // how far (0..1 of a full swipe) a 3-finger up/down flick must go to switch
     dropBand: number;            // drag: fraction of a column's width on each side that means "new column"
     dropBandStacked: number;     // same, for a column that already holds 2+ windows
+    rememberLayout: boolean;     // save the layout and restore it after reload/login (off = nothing saved)
+    overviewRows: number;        // workspaces visible at once in the overview (more scroll)
     relaunchApps: boolean;       // after login, start apps from the saved layout that Plasma didn't restore
     relaunchDelayMs: number;
     rules: string;               // per-app rules, JSON (see rules.ts); empty = none
@@ -107,7 +111,9 @@ function loadCfg(): Cfg {
         swipeThreshold: v.swipeThreshold,
         dropBand: v.dropBand,
         dropBandStacked: v.dropBandStacked,
-        relaunchApps: v.relaunchApps,
+        rememberLayout: v.rememberLayout,
+        overviewRows: v.overviewRows,
+        relaunchApps: v.relaunchApps && v.rememberLayout,
         relaunchDelayMs: v.relaunchDelayMs,
         rules: v.rules,
         debug: v.debug,

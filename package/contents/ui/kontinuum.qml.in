@@ -191,7 +191,312 @@ PlasmaCore.Dialog {
     }
 }`
 
-    Component.onCompleted: Kontinuum.init(hint, cheat)
+    // Overview (Meta+O by default): every workspace with live previews; click to go, drag to rearrange.
+    QtObject {
+        id: overview
+        property var dlg: null
+        property bool shown: false
+
+        function ensure() {
+            if (dlg !== null) return dlg !== false;
+            try {
+                dlg = Qt.createQmlObject(overviewSource, qmlBase);
+            } catch (e) {
+                console.log("kontinuum: overview unavailable:", e);
+                dlg = false;
+            }
+            return dlg !== false;
+        }
+        function show(screen, api) {
+            if (!ensure()) return;
+            dlg.api = api;
+            dlg.screenW = screen.width;
+            dlg.screenH = screen.height;
+            dlg.refresh();
+            dlg.x = screen.x;
+            dlg.y = screen.y;
+            dlg.visible = true;
+            dlg.requestActivate();
+            dlg.focusContent();
+            shown = true;
+        }
+        function hide() {
+            if (dlg) dlg.visible = false;
+            shown = false;
+        }
+    }
+
+    readonly property string overviewSource: `
+import QtQuick 6.0
+import org.kde.kwin 3.0
+import org.kde.plasma.core as PlasmaCore
+PlasmaCore.Dialog {
+    id: d
+    property var api: null
+    property var model: ({ rows: [], areaHeight: 1 })
+    property int version: -1
+    property int screenW: 1280
+    property int screenH: 800
+    type: PlasmaCore.Dialog.Normal
+    flags: Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint
+    location: PlasmaCore.Types.Floating
+    backgroundHints: PlasmaCore.Dialog.NoBackground
+    hideOnWindowDeactivate: true
+    visible: false
+    onVisibleChanged: if (!visible && api) api.closed()
+
+    function refresh() {
+        if (!api) return;
+        version = api.version();
+        model = api.model();
+    }
+    function focusContent() { root.forceActiveFocus(); }
+
+    mainItem: Rectangle {
+        id: root
+        width: d.screenW
+        height: d.screenH
+        color: Qt.rgba(0.06, 0.07, 0.09, 0.94)
+        focus: true
+        Keys.onEscapePressed: d.api.close()
+
+        readonly property int rowCount: d.model.rows.length
+        readonly property real rowH: Math.max(140, Math.min(360, (height - 100) / Math.max(1, Math.min(rowCount, d.model.maxRows || 4)) - 10))
+        readonly property real scale: (rowH - 20) / Math.max(1, d.model.areaHeight)
+        property string dragId: ""
+        property var dragWin: null
+        readonly property bool dragging: dragId !== ""
+        property var marker: null
+
+        Timer {
+            interval: 300; repeat: true; running: d.visible && !root.dragging
+            onTriggered: if (d.api && d.api.version() !== d.version) d.refresh()
+        }
+
+        // background: click outside the rows closes
+        MouseArea { anchors.fill: parent; onClicked: d.api.close() }
+
+        Text {
+            x: 28; y: 22
+            text: "Overview"
+            color: "white"; font.pixelSize: 22; font.bold: true
+        }
+        Text {
+            anchors.right: parent.right; anchors.rightMargin: 28; y: 30
+            text: "click a window to go there  ·  drag to move it  ·  click a row to switch workspace  ·  Esc to close"
+            color: Qt.rgba(1, 1, 1, 0.5); font.pixelSize: 13
+        }
+
+        Flickable {
+            id: vflick
+            x: 24; y: 70
+            width: parent.width - 48; height: parent.height - 94
+            contentHeight: rowsCol.height
+            clip: true
+            interactive: !root.dragging
+            Column {
+                id: rowsCol
+                width: vflick.width
+                spacing: 10
+                Repeater {
+                    model: d.model.rows
+                    Rectangle {
+                        id: rowItem
+                        required property var modelData
+                        required property int index
+                        property alias flick: hflick
+                        width: rowsCol.width
+                        height: root.rowH
+                        radius: 8
+                        color: modelData.current ? Qt.rgba(1, 1, 1, 0.08) : Qt.rgba(1, 1, 1, 0.03)
+                        border.width: modelData.current ? 2 : 0
+                        border.color: "#8ab4ff"
+
+                        MouseArea { anchors.fill: parent; onClicked: d.api.gotoRow(rowItem.index) }
+
+                        Text {
+                            x: 10; y: 8
+                            text: rowItem.index + 1
+                            color: rowItem.modelData.current ? "#8ab4ff" : Qt.rgba(1, 1, 1, 0.55)
+                            font.pixelSize: 16; font.bold: true
+                        }
+                        Text {
+                            visible: rowItem.modelData.cols.length === 0
+                            anchors.centerIn: parent
+                            text: "empty: drop a window here to use this workspace"
+                            color: Qt.rgba(1, 1, 1, 0.3); font.pixelSize: 13
+                        }
+
+                        Flickable {
+                            id: hflick
+                            x: 40; y: 10
+                            width: parent.width - 50; height: root.rowH - 20
+                            contentWidth: Math.max(width, rowItem.modelData.total * root.scale + 20)
+                            contentHeight: height
+                            clip: true
+                            interactive: !root.dragging
+                            flickableDirection: Flickable.HorizontalFlick
+                            Component.onCompleted: contentX = Math.max(0, Math.min(contentWidth - width,
+                                rowItem.modelData.scroll * root.scale - 10))
+
+                            // what is on screen in this workspace right now
+                            Rectangle {
+                                visible: rowItem.modelData.cols.length > 0
+                                x: rowItem.modelData.scroll * root.scale
+                                width: rowItem.modelData.viewWidth * root.scale
+                                height: hflick.height
+                                color: "transparent"
+                                radius: 4
+                                border.width: 1
+                                border.color: Qt.rgba(1, 1, 1, 0.28)
+                            }
+
+                            Repeater {
+                                model: rowItem.modelData.cols
+                                Item {
+                                    id: colItem
+                                    required property var modelData
+                                    Repeater {
+                                        model: colItem.modelData.wins
+                                        Rectangle {
+                                            id: tile
+                                            required property var modelData
+                                            visible: !colItem.modelData.tabbed || modelData.front
+                                            x: colItem.modelData.x * root.scale
+                                            y: modelData.y * root.scale
+                                            width: colItem.modelData.width * root.scale
+                                            height: modelData.height * root.scale
+                                            radius: 4
+                                            color: Qt.rgba(1, 1, 1, 0.06)
+                                            border.width: modelData.focused ? 2 : 1
+                                            border.color: modelData.focused ? "#8ab4ff" : Qt.rgba(1, 1, 1, 0.15)
+                                            opacity: root.dragId === modelData.id ? 0.3 : 1
+
+                                            WindowThumbnail {
+                                                anchors.fill: parent
+                                                anchors.margins: 2
+                                                client: tile.modelData.win
+                                            }
+                                            Rectangle {
+                                                anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom
+                                                anchors.margins: 2
+                                                height: 18
+                                                color: Qt.rgba(0, 0, 0, 0.6)
+                                                Text {
+                                                    anchors.fill: parent; anchors.leftMargin: 6; anchors.rightMargin: 6
+                                                    verticalAlignment: Text.AlignVCenter
+                                                    text: tile.modelData.caption
+                                                    color: "white"; font.pixelSize: 11
+                                                    elide: Text.ElideRight
+                                                }
+                                            }
+                                            Rectangle {
+                                                visible: colItem.modelData.tabbed && colItem.modelData.wins.length > 1
+                                                anchors.right: parent.right; anchors.top: parent.top; anchors.margins: 6
+                                                width: tabsText.width + 12; height: 18; radius: 9
+                                                color: "#8ab4ff"
+                                                Text {
+                                                    id: tabsText
+                                                    anchors.centerIn: parent
+                                                    text: "+" + (colItem.modelData.wins.length - 1) + " tabs"
+                                                    color: "black"; font.pixelSize: 11; font.bold: true
+                                                }
+                                            }
+
+                                            MouseArea {
+                                                anchors.fill: parent
+                                                preventStealing: true
+                                                property real sx: 0
+                                                property real sy: 0
+                                                property bool moved: false
+                                                onPressed: (m) => { sx = m.x; sy = m.y; moved = false; }
+                                                onPositionChanged: (m) => {
+                                                    if (!moved && Math.abs(m.x - sx) + Math.abs(m.y - sy) > 8) {
+                                                        moved = true;
+                                                        root.beginDrag(tile.modelData);
+                                                    }
+                                                    if (moved) root.dragMove(mapToItem(root, m.x, m.y));
+                                                }
+                                                onReleased: (m) => {
+                                                    if (moved) root.endDrag(mapToItem(root, m.x, m.y));
+                                                    else d.api.activate(tile.modelData.id);
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+
+                            // insertion marker while dragging
+                            Rectangle {
+                                readonly property var m: root.marker
+                                visible: m !== null && m.row === rowItem.index
+                                x: m ? (m.kind === "column" ? m.x * root.scale - 3 : m.x * root.scale) : 0
+                                y: m ? (m.kind === "column" ? 0 : m.y * root.scale - 3) : 0
+                                width: m ? (m.kind === "column" ? 6 : m.width * root.scale) : 0
+                                height: m ? (m.kind === "column" ? hflick.height : 6) : 0
+                                radius: 3
+                                color: "#8ab4ff"
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // the window being dragged
+        Rectangle {
+            id: proxy
+            visible: root.dragging
+            width: 240; height: 150
+            radius: 6
+            color: Qt.rgba(0.2, 0.3, 0.5, 0.5)
+            border.color: "#8ab4ff"; border.width: 2
+            WindowThumbnail {
+                anchors.fill: parent; anchors.margins: 3
+                client: root.dragWin
+            }
+        }
+
+        function beginDrag(w) {
+            dragId = w.id;
+            dragWin = w.win;
+        }
+        function hitRow(p) {
+            for (let i = 0; i < rowsCol.children.length; i++) {
+                const r = rowsCol.children[i];
+                if (!r.flick) continue;
+                const q = r.flick.mapFromItem(root, p.x, p.y);
+                if (q.y < -10 || q.y > r.flick.height + 10 || q.x < -30 || q.x > r.flick.width + 10) continue;
+                const ly = Math.max(0, Math.min(r.flick.height, q.y));
+                return { row: r.index, lx: (q.x + r.flick.contentX) / scale, ly: ly / scale };
+            }
+            return null;
+        }
+        function dragMove(p) {
+            proxy.x = p.x - proxy.width / 2;
+            proxy.y = p.y - proxy.height / 2;
+            const h = hitRow(p);
+            if (!h) { marker = null; return; }
+            const m = d.api.preview(dragId, h.row, h.lx, h.ly);
+            if (m) m.row = h.row;
+            marker = m;
+        }
+        function endDrag(p) {
+            const h = hitRow(p);
+            const id = dragId;
+            dragId = "";
+            dragWin = null;
+            marker = null;
+            if (h) {
+                d.api.drop(id, h.row, h.lx, h.ly);
+                d.refresh();
+            }
+        }
+    }
+}`
+
+    Component.onCompleted: Kontinuum.init(hint, cheat, overview)
     Component.onDestruction: Kontinuum.shutdown()
 
     // 3-finger swipes; axis lock and direction handling live in Manager.swipeProgress/swipeEnd.

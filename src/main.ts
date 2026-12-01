@@ -2,6 +2,7 @@ let manager: Manager | null = null;
 const shortcuts: any[] = [];
 let hintRef: any = null;
 let cheatRef: any = null;
+let overviewRef: any = null;
 let settingsFile: any = null;
 let settingsSig = "";
 let settingsTimer: QTimer | null = null;
@@ -14,6 +15,7 @@ function startEngine() {
     const cfg = loadCfg();
     manager = new Manager(cfg, hintRef);
     const actions = manager.actions();
+    actions["show-overview"] = ["Show overview (all workspaces; click to go, drag to move)", "Meta+O", () => toggleOverview()];
     actions["show-shortcuts"] = ["Show shortcut overview", "Meta+/", () => toggleCheatSheet()];
     for (const [name, [desc, seq, fn]] of Object.entries(actions)) {
         const h = Qt.createQmlObject(
@@ -25,15 +27,17 @@ function startEngine() {
 }
 
 function stopEngine() {
+    overviewRef?.hide();
     for (const h of shortcuts) h.destroy();
     shortcuts.length = 0;
     manager?.destroy();
     manager = null;
 }
 
-function init(hint: any, cheat: any) {
+function init(hint: any, cheat: any, overview: any) {
     hintRef = hint;
     cheatRef = cheat;
+    overviewRef = overview;
     startEngine();
     startSettingsWatch();
     log("started");
@@ -100,7 +104,7 @@ const sections: [string, RegExp][] = [
     ["Move", /^move-/],
     ["Columns", /^(consume|switch-preset|maximize-column|center|column-width|reset-window|toggle-column)/],
     ["Window", /^(fullscreen|toggle-floating|close)/],
-    ["Help", /^show-shortcuts/],
+    ["Overview & help", /^show-/],
 ];
 
 // KWin's own shortcuts that matter alongside Kontinuum, shown with their current keys.
@@ -141,7 +145,8 @@ Settings { location: StandardPaths.writableLocation(StandardPaths.GenericConfigL
     shortcutFile?.sync();
     const rows: CheatRow[] = [];
     const acts = manager ? manager.actions() : {};
-    acts["show-shortcuts"] = ["Show this overview", "Meta+/", () => {}];
+    acts["show-overview"] = ["Overview of all workspaces", "Meta+O", () => {}];
+    acts["show-shortcuts"] = ["This shortcut list", "Meta+/", () => {}];
     const names = Object.keys(acts);
     const sectionOf = (n: string) => sections.find(([, re]) => re.test(n))?.[0] ?? "Other";
     for (const title of [...sections.map(s => s[0]), "Other"]) {
@@ -170,4 +175,31 @@ function toggleCheatSheet() {
     if (cheatRef.shown) { cheatRef.hide(); return; }
     const s = Workspace.activeScreen;
     cheatRef.show(buildCheatRows(), s ? s.geometry : { x: 0, y: 0, width: 1280, height: 800 });
+}
+
+// ───────────────────────── overview ─────────────────────────
+
+const overviewApi = {
+    model: () => manager ? manager.overviewModel() : { rows: [], areaHeight: 1, maxRows: 4 },
+    version: () => manager ? manager.layoutVersion : 0,
+    activate: (id: string) => { overviewRef.hide(); guard(() => manager?.overviewActivate(id))(); },
+    gotoRow: (row: number) => {
+        overviewRef.hide();
+        const d = Workspace.desktops[row];
+        if (d) Workspace.currentDesktop = d;
+    },
+    preview: (id: string, row: number, lx: number, ly: number) => {
+        try { return manager ? manager.overviewPreview(id, row, lx, ly) : null; } catch (e: any) { log("overview preview:", e); return null; }
+    },
+    drop: (id: string, row: number, lx: number, ly: number) => guard(() => { manager?.overviewDrop(id, row, lx, ly); })(),
+    close: () => overviewRef.hide(),
+    closed: () => { if (overviewRef) overviewRef.shown = false; },
+};
+
+function toggleOverview() {
+    if (!overviewRef) return;
+    if (overviewRef.shown) { overviewRef.hide(); return; }
+    cheatRef?.hide();
+    const s = Workspace.activeScreen;
+    overviewRef.show(s ? s.geometry : { x: 0, y: 0, width: 1280, height: 800 }, overviewApi);
 }
