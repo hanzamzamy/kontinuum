@@ -38,6 +38,14 @@ function init(hint: any, cheat: any, overview: any) {
     hintRef = hint;
     cheatRef = cheat;
     overviewRef = overview;
+    // Popups close when anything else becomes active (a click on another window or the desktop,
+    // Alt+Tab, ...). Works even if a popup never got keyboard focus.
+    Workspace.windowActivated.connect(guard((k: any) => {
+        if (!k || k.internal) return;
+        if (manager && manager.cfgPopupsStayOpen()) return;
+        if (overviewRef?.shown) overviewRef.hide();
+        if (cheatRef?.shown) cheatRef.hide();
+    }));
     startEngine();
     startSettingsWatch();
     log("started");
@@ -176,6 +184,7 @@ function toggleCheatSheet() {
     const s = Workspace.activeScreen;
     cheatRef.show(buildCheatRows(), s ? s.geometry : { x: 0, y: 0, width: 1280, height: 800 },
         !!manager && manager.cfgPopupsStayOpen());
+    focusPopup("kontinuum-shortcuts");
 }
 
 // ───────────────────────── overview ─────────────────────────
@@ -203,5 +212,25 @@ function toggleOverview() {
     if (overviewRef.shown) { overviewRef.hide(); return; }
     cheatRef?.hide();
     const s = Workspace.activeScreen;
-    overviewRef.show(s ? s.geometry : { x: 0, y: 0, width: 1280, height: 800 }, overviewApi);
+    const g = s ? s.geometry : { x: 0, y: 0, width: 1280, height: 800 };
+    // below 100% the overview leaves a margin, so clicking outside it is possible
+    const f = (manager ? manager.cfgOverviewSize() : 90) / 100;
+    const w = Math.round(g.width * f), h = Math.round(g.height * f);
+    overviewRef.show({ x: g.x + Math.round((g.width - w) / 2), y: g.y + Math.round((g.height - h) / 2), width: w, height: h }, overviewApi);
+    focusPopup("kontinuum-overview");
+}
+
+/**
+ * Give a popup keyboard focus. QWindow.requestActivate() does nothing for KWin's internal
+ * windows, so find the popup in KWin's window list and activate it like any other window.
+ * The window may appear a moment after show(), so retry briefly.
+ */
+function focusPopup(title: string) {
+    let tries = 0;
+    const attempt = () => {
+        const k = (Workspace.windows as any[]).find(w => w.internal && w.caption === title);
+        if (k) { Workspace.activeWindow = k; return; }
+        if (++tries < 8) Qt.callLater(() => new QTimer(40, false, attempt).start());
+    };
+    attempt();
 }

@@ -35,6 +35,7 @@ const configDefs: CfgDef[] = [
     { name: "relaunchDelayMs", type: "Int", default: 12000, min: 0, max: 120000 },
     { name: "overviewRows", type: "Int", default: 4, min: 1, max: 10 },
     { name: "popupsStayOpen", type: "Bool", default: false },
+    { name: "overviewSize", type: "Int", default: 90, min: 50, max: 100 },
     { name: "floatClasses", type: "String",
         default: "org.kde.plasmashell,org.kde.polkit-kde-authentication-agent-1,org.kde.krunner,pinentry-qt,org.kde.spectacle" },
     { name: "rules", type: "String", default: "" },
@@ -60,6 +61,7 @@ interface Cfg {
     rememberLayout: boolean;     // save the layout and restore it after reload/login (off = nothing saved)
     overviewRows: number;        // workspaces visible at once in the overview (more scroll)
     popupsStayOpen: boolean;     // overview/shortcut list stay until closed explicitly (default: close like popups)
+    overviewSize: number;        // overview size, % of the screen (below 100 leaves room to click outside)
     relaunchApps: boolean;       // after login, start apps from the saved layout that Plasma didn't restore
     relaunchDelayMs: number;
     rules: string;               // per-app rules, JSON (see rules.ts); empty = none
@@ -116,6 +118,7 @@ function loadCfg(): Cfg {
         rememberLayout: v.rememberLayout,
         overviewRows: v.overviewRows,
         popupsStayOpen: v.popupsStayOpen,
+        overviewSize: v.overviewSize,
         relaunchApps: v.relaunchApps && v.rememberLayout,
         relaunchDelayMs: v.relaunchDelayMs,
         rules: v.rules,

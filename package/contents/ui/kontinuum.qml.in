@@ -115,6 +115,7 @@ PlasmaCore.Dialog {
     property var rows: []
     property int maxWidth: 1200
     property bool stayOpen: false
+    title: "kontinuum-shortcuts"
     readonly property int boxWidth: box.width
     readonly property int boxHeight: box.height
     type: PlasmaCore.Dialog.Normal
@@ -251,6 +252,7 @@ PlasmaCore.Dialog {
     location: PlasmaCore.Types.Floating
     backgroundHints: PlasmaCore.Dialog.NoBackground
     property bool stayOpen: false
+    title: "kontinuum-overview"
     hideOnWindowDeactivate: !stayOpen
     visible: false
     onVisibleChanged: if (!visible && api) api.closed()

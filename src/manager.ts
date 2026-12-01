@@ -689,6 +689,7 @@ class Manager {
     // drag logic (Strip.dropTarget) with the moved window treated as absent.
 
     cfgPopupsStayOpen(): boolean { return this.cfg.popupsStayOpen; }
+    cfgOverviewSize(): number { return this.cfg.overviewSize; }
 
     /** Bumped on every layout change; the overview polls it to know when to redraw. */
     layoutVersion = 0;
