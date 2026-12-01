@@ -174,7 +174,8 @@ function toggleCheatSheet() {
     if (!cheatRef) return;
     if (cheatRef.shown) { cheatRef.hide(); return; }
     const s = Workspace.activeScreen;
-    cheatRef.show(buildCheatRows(), s ? s.geometry : { x: 0, y: 0, width: 1280, height: 800 });
+    cheatRef.show(buildCheatRows(), s ? s.geometry : { x: 0, y: 0, width: 1280, height: 800 },
+        !!manager && manager.cfgPopupsStayOpen());
 }
 
 // ───────────────────────── overview ─────────────────────────
@@ -193,6 +194,7 @@ const overviewApi = {
     },
     drop: (id: string, row: number, lx: number, ly: number) => guard(() => { manager?.overviewDrop(id, row, lx, ly); })(),
     close: () => overviewRef.hide(),
+    stayOpen: () => !!manager && manager.cfgPopupsStayOpen(),
     closed: () => { if (overviewRef) overviewRef.shown = false; },
 };
 

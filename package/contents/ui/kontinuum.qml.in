@@ -79,8 +79,7 @@ PlasmaCore.Dialog {
     QtObject {
         id: cheat
         property var dlg: null
-        property bool shown: false
-        property Timer autoHide: Timer { interval: 15000; onTriggered: cheat.hide() }
+        readonly property bool shown: !!dlg && dlg.visible
 
         function ensure() {
             if (dlg !== null) return dlg !== false;
@@ -92,20 +91,19 @@ PlasmaCore.Dialog {
             }
             return dlg !== false;
         }
-        function show(rows, screen) {
+        function show(rows, screen, stayOpen) {
             if (!ensure()) return;
+            dlg.stayOpen = !!stayOpen;
             dlg.rows = rows;
             dlg.maxWidth = Math.max(400, screen.width - 80);
             dlg.visible = true;
             dlg.x = screen.x + Math.round((screen.width - dlg.boxWidth) / 2);
             dlg.y = screen.y + Math.max(20, Math.round((screen.height - dlg.boxHeight) / 2));
-            shown = true;
-            autoHide.restart();
+            dlg.requestActivate();
+            dlg.focusContent();
         }
         function hide() {
             if (dlg) dlg.visible = false;
-            shown = false;
-            autoHide.stop();
         }
     }
 
@@ -116,16 +114,26 @@ PlasmaCore.Dialog {
     id: d
     property var rows: []
     property int maxWidth: 1200
+    property bool stayOpen: false
     readonly property int boxWidth: box.width
     readonly property int boxHeight: box.height
-    type: PlasmaCore.Dialog.OnScreenDisplay
-    flags: Qt.Popup | Qt.WindowStaysOnTopHint | Qt.WindowDoesNotAcceptFocus | Qt.WindowTransparentForInput
+    type: PlasmaCore.Dialog.Normal
+    flags: Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint
     location: PlasmaCore.Types.Floating
     backgroundHints: PlasmaCore.Dialog.NoBackground
-    outputOnly: true
+    // like a popup: gone as soon as focus moves elsewhere (unless the user wants it to stay)
+    hideOnWindowDeactivate: !stayOpen
     visible: false
+    function focusContent() { box.forceActiveFocus(); }
     mainItem: Rectangle {
         id: box
+        focus: true
+        Keys.onPressed: (e) => {
+            const mods = [Qt.Key_Meta, Qt.Key_Super_L, Qt.Key_Super_R, Qt.Key_Shift, Qt.Key_Control, Qt.Key_Alt, Qt.Key_AltGr];
+            if (mods.indexOf(e.key) >= 0) return;
+            if (!d.stayOpen || e.key === Qt.Key_Escape) { e.accepted = true; d.visible = false; }
+        }
+        MouseArea { anchors.fill: parent; onClicked: if (!d.stayOpen) d.visible = false }
         color: Qt.rgba(0.11, 0.12, 0.14, 0.94)
         radius: 12
         border.color: Qt.rgba(1, 1, 1, 0.12)
@@ -210,6 +218,7 @@ PlasmaCore.Dialog {
         function show(screen, api) {
             if (!ensure()) return;
             dlg.api = api;
+            dlg.stayOpen = api.stayOpen();
             dlg.screenW = screen.width;
             dlg.screenH = screen.height;
             dlg.refresh();
@@ -241,7 +250,8 @@ PlasmaCore.Dialog {
     flags: Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint
     location: PlasmaCore.Types.Floating
     backgroundHints: PlasmaCore.Dialog.NoBackground
-    hideOnWindowDeactivate: true
+    property bool stayOpen: false
+    hideOnWindowDeactivate: !stayOpen
     visible: false
     onVisibleChanged: if (!visible && api) api.closed()
 
@@ -258,7 +268,11 @@ PlasmaCore.Dialog {
         height: d.screenH
         color: Qt.rgba(0.06, 0.07, 0.09, 0.94)
         focus: true
-        Keys.onEscapePressed: d.api.close()
+        Keys.onPressed: (e) => {
+            const mods = [Qt.Key_Meta, Qt.Key_Super_L, Qt.Key_Super_R, Qt.Key_Shift, Qt.Key_Control, Qt.Key_Alt, Qt.Key_AltGr];
+            if (mods.indexOf(e.key) >= 0) return;
+            if (!d.stayOpen || e.key === Qt.Key_Escape) { e.accepted = true; d.api.close(); }
+        }
 
         readonly property int rowCount: d.model.rows.length
         readonly property real rowH: Math.max(140, Math.min(360, (height - 100) / Math.max(1, Math.min(rowCount, d.model.maxRows || 4)) - 10))

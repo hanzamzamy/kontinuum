@@ -688,6 +688,8 @@ class Manager {
     // the work area) and sends drops back in the same units; dropOverview() reuses the on-screen
     // drag logic (Strip.dropTarget) with the moved window treated as absent.
 
+    cfgPopupsStayOpen(): boolean { return this.cfg.popupsStayOpen; }
+
     /** Bumped on every layout change; the overview polls it to know when to redraw. */
     layoutVersion = 0;
 

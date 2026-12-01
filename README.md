@@ -47,7 +47,7 @@ System Settings → Window Management → KWin Scripts → Kontinuum → configu
 immediately; no reload needed. Everything is stored in `kwinrc` under `[Script-kontinuum]`.
 
 ## Shortcuts
-Press **Meta+/** to see every Kontinuum action with the keys currently bound to it, plus the KWin
+Press **Meta+/** (a popup: any other key, a click or switching away closes it) to see every Kontinuum action with the keys currently bound to it, plus the KWin
 shortcuts that matter alongside it. It reads the live bindings, so it always matches what you set.
 
 All actions are listed in System Settings → Shortcuts → KWin as "Kontinuum: …" and can be bound to
